@@ -1,0 +1,16 @@
+# Local source card PNGs (345 MB) — kept locally in STAR TREK MUNCHKIN/
+STAR TREK MUNCHKIN/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+
+# Tooling scratch
+.superpowers/
