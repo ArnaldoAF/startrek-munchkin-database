@@ -1,0 +1,37 @@
+{
+  "total_cards": 1056,
+  "clean_cards": 1056,
+  "flagged_cards_count": 0,
+  "by_deck": {
+    "character": 12,
+    "door": 512,
+    "space": 13,
+    "treasure": 519
+  },
+  "by_type": {
+    "alert": 114,
+    "allegiance": 10,
+    "ally": 78,
+    "character": 12,
+    "equipment": 213,
+    "gual": 2,
+    "modifier": 45,
+    "oneshot": 112,
+    "opponent": 311,
+    "portal": 32,
+    "ship": 52,
+    "space": 13,
+    "special": 62
+  },
+  "by_slot": {
+    "2hands": 33,
+    "armor": 43,
+    "feet": 18,
+    "hand": 71,
+    "head": 27,
+    "none": 843,
+    "ship_mod": 21
+  },
+  "warning_counts": {},
+  "flagged_cards": []
+}

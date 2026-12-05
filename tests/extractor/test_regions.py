@@ -77,3 +77,13 @@ def test_extract_wide_regions_char_and_space():
     reg_s = extract_wide_regions(arr_s, "space")
     assert set(reg_s.keys()) == {"title", "body"}
     assert np.median(np.array(reg_s["body"].convert("L"))) > 200
+
+
+@pytest.mark.skipif(not CARDS_ROOT.exists(), reason="Local card images required")
+def test_wide_bold_treasure_title_never_triggers_pill_inversion():
+    arr = np.array(Image.open(CARDS_ROOT / "TREASURE/TREASURE-HEAD-andorian-helmet.png").convert("RGB"))
+    reg = extract_standard_regions(arr, category="treasure", corner_tl=None, corner_tr="slot_head", emblem=None)
+    title_l = np.array(reg["title"].convert("L"))
+    # Background must remain uniformly bright white (>=240) across both top and bottom halves (no inverted gray band)
+    assert np.percentile(title_l[:35, :], 85) > 240
+    assert np.percentile(title_l[-35:, :], 85) > 240

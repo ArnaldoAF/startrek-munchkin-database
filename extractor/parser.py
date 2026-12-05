@@ -52,10 +52,17 @@ def normalize_text(text: str) -> str:
 
 
 def clean_title(raw: str) -> str:
-    """Clean OCR'd card title string."""
+    """Clean OCR'd card title string and fix common condensed-font ship/faction substitutions."""
     s = normalize_text(raw).replace("\n", " ")
     s = re.sub(r"\s+", " ", s).strip()
-    return s
+    # Strip stray leading emblem edge artifacts
+    s = re.sub(r"^(?:[-)\]|—~]+\s+|[)\]|—~]+)", "", s)
+    s = re.sub(r"\bU\.?[S58]\.?[S58]\.?\s+", "U.S.S. ", s)
+    s = re.sub(r"\bI\.?[S58]\.?[S58]\.?\s+", "I.S.S. ", s)
+    s = re.sub(r"\bNGC-(\d)", r"NCC-\1", s)
+    s = re.sub(r"\bNGIA-(\d)", r"NCIA-\1", s)
+    s = s.replace("FERENG!", "FERENGI")
+    return s.strip()
 
 
 def parse_header(raw: str, category: str) -> dict[str, Any]:
@@ -117,7 +124,7 @@ def parse_body(raw: str, category: str) -> dict[str, str]:
     bad_stuff = ""
     main_part = norm
 
-    m_bad = re.search(r"(?:^|\n)\s*BAD\s*STUFF\b[:\s]*", norm, flags=re.IGNORECASE)
+    m_bad = re.search(r"\bBAD\s*STUFF\b[:\s]*", norm, flags=re.IGNORECASE)
     if m_bad:
         main_part = norm[: m_bad.start()].strip()
         bad_stuff = norm[m_bad.end() :].strip()
@@ -252,16 +259,16 @@ def build_card_record(
         card_type = "gual"
 
     warnings: list[str] = []
-    if not name or len(name) < 2:
+    if not name or (len(name) < 2 and name.upper() != "Q"):
         warnings.append("missing_title")
     if category == "opponent":
-        if hdr["level"] is None:
+        if hdr["level"] is None and "???" not in hdr["header_raw"]:
             warnings.append("missing_level")
         if treasures is None:
             warnings.append("missing_treasures")
         if not body["bad_stuff"]:
             warnings.append("missing_bad_stuff")
-    if category in {"treasure", "ally", "ship"} and latinum is not None and (latinum < 50 or latinum > 3000 or latinum % 50 != 0):
+    if category in {"treasure", "ally", "ship"} and latinum is not None and (latinum < 0 or latinum > 3000 or latinum % 50 != 0):
         warnings.append("suspicious_latinum")
     if confidences.get("title", 100.0) < 55.0:
         warnings.append("low_title_conf")

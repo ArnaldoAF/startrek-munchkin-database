@@ -75,6 +75,7 @@ def test_classify_border_color(rgb, prefix, expected):
         ("DOOR/DOOR-OPP-andorians.png", None, None, "federation"),
         ("DOOR/DOOR-ALERT-admiralty.png", None, None, None),
         ("DOOR/DOOR-CLASS-section-31.png", None, None, None),
+        ("TREASURE/DOOR-ALLY-tyler.png", "badge_ally_green", "era_discovery", "klingon"),
     ],
 )
 def test_icon_matcher_on_real_cards(rel, exp_tl, exp_tr, exp_emblem):

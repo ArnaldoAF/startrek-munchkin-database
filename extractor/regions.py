@@ -19,11 +19,10 @@ def detect_ribbon_y(arr: np.ndarray) -> tuple[int, int]:
     return spans[0][1] + 1, spans[1][0] - 1
 
 
-def _normalize_text_crop(patch: np.ndarray) -> Image.Image:
+def _normalize_text_crop(patch: np.ndarray, allow_pills: bool = False) -> Image.Image:
     """Normalize dark-on-light, colored-ribbon, light-on-dark, and inline black-pill text to black-on-white."""
     gray = np.array(Image.fromarray(patch).convert("L"))
     med = float(np.median(gray))
-    p10 = float(np.percentile(gray, 10))
     p90 = float(np.percentile(gray, 90))
 
     # True dark background with light text (e.g. Section 31 black card or Alert red-on-black header):
@@ -34,9 +33,9 @@ def _normalize_text_crop(patch: np.ndarray) -> Image.Image:
         return Image.fromarray(inv).convert("RGB")
 
     # Colored ribbon or light background with black text:
-    # Check for inline horizontal black callout pills inside light-gray body (e.g. Enhanced Probe)
+    # Check for inline horizontal black callout pills inside light-gray body ONLY (never in titles/headers)
     out_gray = gray.astype(np.float32)
-    if med >= 140.0 and gray.shape[0] > 60 and gray.shape[1] > 80:
+    if allow_pills and med >= 140.0 and gray.shape[0] > 180 and gray.shape[1] > 200:
         pill_rows = np.where(
             ((gray < 45).mean(axis=1) > 0.45) | ((gray[:, 20:40] < 40).mean(axis=1) > 0.8)
         )[0]
@@ -57,12 +56,73 @@ def _normalize_text_crop(patch: np.ndarray) -> Image.Image:
                             out_gray[ry, xs:xe] = 255.0 - sub
 
     # Stretch background (colored ribbon ~75-185 or light gray ~205-230) smoothly to 255 white
-    # without clipping anti-aliased strokes of dark letters.
+    # without clipping anti-aliased strokes of dark letters. Use min() so sparse short titles
+    # on colored ribbons still stretch cleanly!
     bg_level = float(np.percentile(out_gray, 85))
-    if bg_level > p10 + 30.0 and bg_level < 252.0:
+    min_ink = float(out_gray.min())
+    if bg_level > min_ink + 30.0 and bg_level < 252.0:
         out_gray = np.clip(out_gray * (255.0 / bg_level), 0, 255)
 
     return Image.fromarray(out_gray.astype(np.uint8)).convert("RGB")
+
+
+def make_tight_ocr_crop(
+    img: Image.Image,
+    uncondense: float = 1.0,
+    target_h: int | None = None,
+    right_aligned: bool = True,
+) -> Image.Image:
+    """Tightly crop ink columns (dropping small left emblem specks) and optionally un-condense."""
+    gray = np.array(img.convert("L"))
+    col_tall = (gray < 140).sum(axis=0) >= 16
+    if not col_tall.any():
+        col_tall = (gray < 140).any(axis=0)
+    if not col_tall.any():
+        return img
+
+    spans: list[list[int]] = []
+    for x in np.where(col_tall)[0]:
+        if not spans or x > spans[-1][1] + 24:
+            spans.append([int(x), int(x)])
+        else:
+            spans[-1][1] = int(x)
+
+    if right_aligned and len(spans) > 1:
+        # Only drop tiny far-left emblem fragments (<20px wide near x=0 separated by a large >45px gap)
+        while len(spans) > 1 and spans[0][0] < 24 and (spans[0][1] - spans[0][0]) < 20 and (spans[1][0] - spans[0][1]) > 45:
+            spans.pop(0)
+        # Or if multiple spans remain with a huge >50px gap (e.g. stray artifact far left of short title), take right side
+        merged: list[list[int]] = []
+        for s in spans:
+            if not merged or s[0] - merged[-1][1] <= 50:
+                if not merged:
+                    merged.append(s)
+                else:
+                    merged[-1][1] = s[1]
+            else:
+                merged.append(s)
+        x0, x1 = merged[-1]
+    else:
+        x0, x1 = spans[0][0], spans[-1][1]
+
+    sub = gray[:, max(0, x0 - 4) : min(gray.shape[1], x1 + 5)]
+    ys = np.where((sub < 140).any(axis=1))[0]
+    y0, y1_c = (int(ys.min()), int(ys.max()) + 1) if len(ys) else (0, gray.shape[0])
+
+    crop = img.crop(
+        (
+            max(0, x0 - 6),
+            max(0, y0 - 3),
+            min(img.width, x1 + 7),
+            min(img.height, y1_c + 4),
+        )
+    )
+    if target_h is not None and crop.height > 0:
+        tw = max(20, round(crop.width * (target_h / crop.height) * uncondense))
+        return crop.resize((tw, target_h), Image.Resampling.LANCZOS)
+    if uncondense != 1.0:
+        return crop.resize((max(20, round(crop.width * uncondense)), crop.height), Image.Resampling.LANCZOS)
+    return crop
 
 
 def _mask_header_outer_corners(header_patch: np.ndarray, hx0: int, hx1: int) -> np.ndarray:
@@ -117,13 +177,19 @@ def extract_standard_regions(
         header_patch = _mask_header_outer_corners(arr[76:176, hx0:hx1], hx0, hx1)
 
     if emblem in {"federation", "not_federation"}:
-        tx0 = 212
+        tx0 = 216
+    elif emblem == "romulan":
+        tx0 = 224
+    elif emblem in {"xindi", "cardassian"}:
+        tx0 = 178
+    elif emblem == "terran":
+        tx0 = 131
     elif emblem:
-        tx0 = 150
+        tx0 = 168
     else:
-        tx0 = 42
-    # Stop at x=610 (cleanly before the right black vertical divider bar at x=614..624)
-    title_patch = arr[y1 + 4 : y2 - 4, tx0:610]
+        tx0 = 12
+    # Stop at x=612 (cleanly before the right black vertical divider bar at x=614..624)
+    title_patch = arr[y1 + 4 : y2 - 4, tx0:612]
 
     body_patch = arr[y2 + 10 : 1045, 72:674].copy()
 
@@ -153,9 +219,9 @@ def extract_standard_regions(
                 bg_val = body_patch[0, 0]
                 body_patch[ly_rel:, lx0_rel:lx1_rel] = bg_val
 
-    regions["header"] = _normalize_text_crop(header_patch)
-    regions["title"] = _normalize_text_crop(title_patch)
-    regions["body"] = _normalize_text_crop(body_patch)
+    regions["header"] = _normalize_text_crop(header_patch, allow_pills=False)
+    regions["title"] = _normalize_text_crop(title_patch, allow_pills=False)
+    regions["body"] = _normalize_text_crop(body_patch, allow_pills=True)
     return regions
 
 

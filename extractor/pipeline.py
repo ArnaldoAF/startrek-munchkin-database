@@ -16,6 +16,7 @@ from extractor.regions import (
     detect_ribbon_y,
     extract_standard_regions,
     extract_wide_regions,
+    make_tight_ocr_crop,
 )
 from extractor.templates import (
     IconMatcher,
@@ -27,6 +28,7 @@ from extractor.templates import (
 DEFAULT_CARDS_ROOT = Path(__file__).resolve().parent.parent / "STAR TREK MUNCHKIN"
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_WEBP_DIR = Path(__file__).resolve().parent.parent / "public" / "cards"
+DEFAULT_OVERRIDES = Path(__file__).resolve().parent / "manual_overrides.json"
 
 _WORKER_MATCHER: IconMatcher | None = None
 
@@ -53,6 +55,56 @@ def _ocr_with_retry(img: Image.Image, primary_psm: int, min_conf: float = 60.0) 
     if (alt_txt.strip() and not txt.strip()) or (alt_txt.strip() and alt_conf > conf):
         return alt_txt, alt_conf
     return txt, conf
+
+
+def _has_alnum(text: str) -> bool:
+    return any(ch.isalnum() for ch in text)
+
+
+def _ocr_title_with_retry(img: Image.Image) -> tuple[str, float]:
+    # Try tight crop preserving native proportions first, then un-condensed fallback if empty/low-conf
+    tight_native = make_tight_ocr_crop(img, uncondense=1.0, target_h=None, right_aligned=True)
+    best_txt, best_conf = ocr_image(tight_native, psm=7, pad=24)
+    if _has_alnum(best_txt) and best_conf >= 82.0:
+        return best_txt, best_conf
+
+    tight_wide = make_tight_ocr_crop(img, uncondense=1.35, target_h=48, right_aligned=True)
+    candidates = [(best_txt, best_conf)]
+    for psm in (7, 8, 13):
+        t, c = ocr_image(tight_wide, psm=psm, pad=28)
+        candidates.append((t, c))
+        if _has_alnum(t) and c >= 80.0:
+            return t, c
+
+    # Pick candidate with alnum text and highest confidence
+    valid = [(t, c) for t, c in candidates if _has_alnum(t)]
+    if valid:
+        return max(valid, key=lambda x: (x[1], len(x[0].strip())))
+    return best_txt, best_conf
+
+
+def _ocr_header_with_retry(img: Image.Image, category: str) -> tuple[str, float]:
+    txt, conf = ocr_image(img, psm=7)
+    needs_level = category == "opponent" and ("LEVEL" not in txt.upper() or not any(ch.isdigit() for ch in txt))
+    if txt.strip() and conf >= 82.0 and not needs_level:
+        return txt, conf
+
+    tight = make_tight_ocr_crop(img, uncondense=1.35, target_h=48, right_aligned=False)
+    candidates = [(txt, conf)]
+    for psm in (7, 6, 8, 11):
+        t, c = ocr_image(tight, psm=psm, pad=24)
+        candidates.append((t, c))
+        if category == "opponent" and "LEVEL" in t.upper() and any(ch.isdigit() for ch in t) and c >= 82.0:
+            return t, c
+        if category != "opponent" and _has_alnum(t) and c >= 82.0:
+            return t, c
+
+    if category == "opponent":
+        with_lvl = [(t, c) for t, c in candidates if "LEVEL" in t.upper() and any(ch.isdigit() for ch in t)]
+        if with_lvl:
+            return max(with_lvl, key=lambda x: x[1])
+    valid = [(t, c) for t, c in candidates if _has_alnum(t)]
+    return max(valid, key=lambda x: x[1]) if valid else (txt, conf)
 
 
 def process_single_card(
@@ -90,13 +142,8 @@ def process_single_card(
         corner_tl, corner_tr, emblem = active_matcher.match_card(arr, y1, y2)
         regions = extract_standard_regions(arr, category, corner_tl, corner_tr, emblem)
 
-        header_txt, header_conf = _ocr_with_retry(regions["header"], primary_psm=7, min_conf=62.0)
-        if category == "opponent" and "LEVEL" not in header_txt.upper():
-            alt_h, alt_hc = ocr_image(regions["header"], psm=11, scale=2)
-            if "LEVEL" in alt_h.upper():
-                header_txt, header_conf = alt_h, alt_hc
-
-        title_txt, title_conf = _ocr_with_retry(regions["title"], primary_psm=7, min_conf=62.0)
+        header_txt, header_conf = _ocr_header_with_retry(regions["header"], category)
+        title_txt, title_conf = _ocr_title_with_retry(regions["title"])
         body_txt, body_conf = _ocr_with_retry(regions["body"], primary_psm=6, min_conf=65.0)
 
         if "treasure_badge" in regions:
@@ -139,6 +186,40 @@ def _worker_task(args: tuple[str, str, str | None]) -> dict[str, Any]:
     )
 
 
+def _apply_manual_overrides(records: list[dict[str, Any]], overrides_path: Path) -> None:
+    if not overrides_path.exists():
+        return
+    overrides = json.loads(overrides_path.read_text(encoding="utf-8"))
+    for rec in records:
+        ov = overrides.get(rec["id"])
+        if not ov:
+            continue
+        for k, v in ov.items():
+            rec[k] = v
+        # Rebuild full_text and clear resolved warnings
+        parts = [
+            p
+            for p in [
+                rec.get("rules_text", ""),
+                f"BAD STUFF: {rec['bad_stuff']}" if rec.get("bad_stuff") else "",
+                rec.get("flavor_text", ""),
+            ]
+            if p
+        ]
+        rec["full_text"] = "\n".join(parts)
+        if "warnings" not in ov:
+            rec["warnings"] = [
+                w
+                for w in rec["warnings"]
+                if not (
+                    (w in {"missing_title", "low_title_conf"} and "name" in ov)
+                    or (w == "low_body_conf" and ("rules_text" in ov or "bad_stuff" in ov or "flavor_text" in ov))
+                    or (w == "missing_level" and "level" in ov)
+                    or (w == "missing_treasures" and "treasures" in ov)
+                )
+            ]
+
+
 def run_pipeline(
     cards_root: Path = DEFAULT_CARDS_ROOT,
     output_json: Path = DEFAULT_DATA_DIR / "cards.json",
@@ -146,11 +227,19 @@ def run_pipeline(
     webp_dir: Path | None = DEFAULT_WEBP_DIR,
     limit: int | None = None,
     workers: int | None = None,
+    only_ids: set[str] | None = None,
+    overrides_path: Path = DEFAULT_OVERRIDES,
 ) -> dict[str, Any]:
-    """Scan all front cards in parallel and emit normalized cards.json + audit_report.json."""
+    """Scan front cards in parallel and emit normalized cards.json + audit_report.json."""
     front_paths = [
         p for p in sorted(cards_root.rglob("*.png")) if not is_back_card(p.name)
     ]
+    if only_ids is not None:
+        front_paths = [
+            p
+            for p in front_paths
+            if parse_filename_metadata(p.relative_to(cards_root))["id"] in only_ids
+        ]
     if limit is not None:
         front_paths = front_paths[:limit]
 
@@ -166,6 +255,16 @@ def run_pipeline(
         with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker) as ex:
             records = list(ex.map(_worker_task, tasks, chunksize=8))
 
+    if only_ids is not None and output_json.exists():
+        existing = {
+            r["id"]: r
+            for r in json.loads(output_json.read_text(encoding="utf-8"))
+        }
+        for r in records:
+            existing[r["id"]] = r
+        records = list(existing.values())
+
+    _apply_manual_overrides(records, overrides_path)
     records.sort(key=lambda r: (r["deck"], r["card_type"], r["name"], r["id"]))
 
     output_json.parent.mkdir(parents=True, exist_ok=True)
@@ -201,12 +300,22 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--skip-webp", action="store_true")
+    ap.add_argument("--ids-file", type=Path, default=None)
     args = ap.parse_args()
+
+    only_ids = None
+    if args.ids_file is not None:
+        only_ids = {
+            ln.strip()
+            for ln in args.ids_file.read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        }
 
     summary = run_pipeline(
         limit=args.limit,
         workers=args.workers,
         webp_dir=None if args.skip_webp else DEFAULT_WEBP_DIR,
+        only_ids=only_ids,
     )
     print(
         f"Extracted {summary['total_cards']} cards "

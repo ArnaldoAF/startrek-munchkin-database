@@ -1,0 +1,166 @@
+{
+  "door-opp-q-rev": {
+    "name": "Q"
+  },
+  "door-opp-god": {
+    "name": "\"GOD\""
+  },
+  "door-opp-dosi": {
+    "name": "DOSI"
+  },
+  "door-opp-gorkon": {
+    "name": "GORKON"
+  },
+  "door-opp-ronin": {
+    "name": "RONIN"
+  },
+  "door-opp-skorr": {
+    "name": "SKORR"
+  },
+  "door-opp-d5": {
+    "name": "D5"
+  },
+  "door-opp-d5-freighter": {
+    "name": "D5 FREIGHTER"
+  },
+  "door-opp-ktinga": {
+    "name": "K'T'INGA"
+  },
+  "door-opp-31-four-nacelle-ship": {
+    "name": "NIMROD-CLASS"
+  },
+  "door-opp-tpol2": {
+    "name": "T'POL"
+  },
+  "door-opp-lrell": {
+    "name": "L'RELL"
+  },
+  "door-opp-a500s": {
+    "treasures": null
+  },
+  "door-opp-xindi-ships": {
+    "header_raw": "LEVEL ???"
+  },
+  "door-class-section-31": {
+    "name": "SECTION 31",
+    "rules_text": "Effective if you have Control and if either the Sphere lifeform or the Sphere Data cards were played or discarded. This is your only Allegiance and you cannot lose it. Section 31 treasure cards come to you if drawn, in play, or in someone's hand. You may have any number of Section 31 Allies and ships. When you have reached the maximum level, Control AI wins. All other players must work together to win the game before you achieve this."
+  },
+  "door-class-dominion": {
+    "name": "DOMINION"
+  },
+  "door-alert-mirror": {
+    "name": "MIRROR, MIRROR"
+  },
+  "door-opp-gorn": {
+    "name": "GORN"
+  },
+  "door-opp-hugh": {
+    "name": "HUGH"
+  },
+  "door-opp-darheel": {
+    "name": "DARHE'EL"
+  },
+  "door-opp-ixtanarax": {
+    "name": "IXTANA'RAX"
+  },
+  "treasure-door-ally-odo": {
+    "name": "ODO"
+  },
+  "treasure-door-ally-nog": {
+    "name": "NOG"
+  },
+  "treasure-door-ally-rom": {
+    "name": "ROM"
+  },
+  "treasure-door-ally-tpol": {
+    "name": "T'POL"
+  },
+  "treasure-door-ally-dahj-soji": {
+    "name": "DAHJ ASHA / SOJI ASHA"
+  },
+  "treasure-door-ally-mress": {
+    "name": "M'RESS",
+    "flavor_text": "(purr)",
+    "rules_text": ""
+  },
+  "treasure-hand-phaser-i": {
+    "name": "CLASSIC PHASER I"
+  },
+  "treasure-hand-phaser-ii": {
+    "name": "CLASSIC PHASER II"
+  },
+  "treasure-2hands-phaser-iii": {
+    "name": "PHASER III"
+  },
+  "treasure-hand-dktahg": {
+    "name": "D'K TAGH",
+    "flavor_text": "wa' yIHoH! jISaHbe'.",
+    "rules_text": ""
+  },
+  "treasure-head-eyepatch": {
+    "name": "EYEPATCH"
+  },
+  "treasure-hand-mekleth": {
+    "name": "MEK'LETH"
+  },
+  "treasure-armor-shroud": {
+    "name": "SHROUD"
+  },
+  "treasure-oneshot-khaaan": {
+    "name": "\"KHAAAAAAAAAN!\""
+  },
+  "treasure-oneshot-morn": {
+    "name": "MORN"
+  },
+  "treasure-oneshot-snakeleaf": {
+    "name": "SNAKELEAF"
+  },
+  "treasure-door-ship-dderidex-rev": {
+    "name": "D'DERIDEX"
+  },
+  "treasure-door-ship-snakehead": {
+    "name": "SNAKEHEAD"
+  },
+  "treasure-door-ship-prom": {
+    "name": "U.S.S. PROMETHEUS"
+  },
+  "treasure-door-ship-stargazer": {
+    "name": "U.S.S. STARGAZER"
+  },
+  "treasure-none-card-comm": {
+    "name": "WRIST COMMUNICATOR",
+    "rules_text": "CARDASSIAN only."
+  },
+  "treasure-door-ally-tyler": {
+    "name": "ASH TYLER",
+    "rules_text": "The altered Klingon will abandon you to fight with the next Klingon Opponent you face, with your level added to his. (Discard once combat is complete.) If you're Burnham, he doesn't leave you and instead gets +1 against Klingons.",
+    "flavor_text": "I don't know what I am."
+  },
+  "treasure-hand-zhat-vash": {
+    "name": "ZHAT VASH DISRUPTOR",
+    "factions": ["romulan"],
+    "rules_text": "ROMULAN only. Used by the special operations forces of the hyper-secret group."
+  },
+  "treasure-hand-car-phaser": {
+    "name": "PHASE-DISRUPTOR PISTOL",
+    "factions": ["cardassian"],
+    "rules_text": "CARDASSIAN only.",
+    "flavor_text": "Just remember, when you fire that thing, you're aiming it at a Klingon."
+  },
+  "treasure-2hands-card-rifle": {
+    "name": "PHASE-DISRUPTOR RIFLE",
+    "factions": ["cardassian"],
+    "rules_text": "CARDASSIAN only.",
+    "flavor_text": "It's a good weapon, solid, simple. You can drag it through the mud and it'll still fire."
+  },
+  "treasure-none-cranial-implant": {
+    "name": "CRANIAL IMPLANT",
+    "factions": ["cardassian"],
+    "rules_text": "CARDASSIAN only.",
+    "flavor_text": "A parting gift from the Obsidian Order."
+  },
+  "space-holodeck": {
+    "name": "HOLODECK",
+    "rules_text": "Each player may add an Opponent to any combat without a Wandering Opponent card.\nWhenever you defeat an Opponent alone, you may draw an additional treasure.\nYou are unable to claim the winning level here, but you're also immune to death."
+  }
+}

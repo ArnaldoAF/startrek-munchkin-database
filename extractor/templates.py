@@ -153,22 +153,28 @@ class IconMatcher:
             else:
                 self.emblem_templates[p.stem] = (arr, fg, (0, 0))
 
-    def match_corner(self, patch: np.ndarray) -> str | None:
-        """Match a 95x95 top-left or top-right patch against corner icon templates."""
+    def match_corner(self, strip: np.ndarray, nominal_x0: int = 0) -> str | None:
+        """Match a corner icon (with small horizontal shift tolerance) against corner templates."""
         mask = _get_corner_mask()
-        p_int = patch.astype(np.int16)[mask]
-        # Quick blank check: solid header gray or solid alert red has near-zero variance inside circle
-        if p_int.std() < 12.0:
+        center = strip[:, nominal_x0 : nominal_x0 + 95].astype(np.int16)
+        if center[mask].std() < 12.0:
             return None
 
         best_name: str | None = None
         best_mad = 999.0
-        for name, tpl in self.corner_templates.items():
-            t_int = tpl[mask]
-            mad = float(np.abs(p_int - t_int).mean())
-            if mad < best_mad:
-                best_mad = mad
-                best_name = name
+        max_x = strip.shape[1] - 95
+        for dx in (0, -6, 6, -12, 12):
+            x0 = nominal_x0 + dx
+            if x0 < 0 or x0 > max_x:
+                continue
+            p_int = strip[:, x0 : x0 + 95].astype(np.int16)[mask]
+            for name, tpl in self.corner_templates.items():
+                mad = float(np.abs(p_int - tpl[mask]).mean())
+                if mad < best_mad:
+                    best_mad = mad
+                    best_name = name
+                if best_mad < 8.0:
+                    return best_name
 
         if best_name is not None and best_mad <= 24.0:
             return best_name
@@ -218,10 +224,11 @@ class IconMatcher:
         self, arr: np.ndarray, y1: int, y2: int
     ) -> tuple[str | None, str | None, str | None]:
         """Detect top-left icon, top-right icon, and ribbon-left emblem on a 747x1122 card."""
-        tl_patch = arr[78:173, 75:170]
-        tr_patch = arr[78:173, 576:671]
-        tl = self.match_corner(tl_patch)
-        tr = self.match_corner(tr_patch)
+        # Pass slightly wider corner strips so icons shifted by +/- 6..12px (e.g. Discovery delta in TR) match cleanly
+        tl_strip = arr[78:173, 63:182]
+        tr_strip = arr[78:173, 564:683]
+        tl = self.match_corner(tl_strip, nominal_x0=12)
+        tr = self.match_corner(tr_strip, nominal_x0=12)
 
         ribbon_bg = tuple(int(c) for c in arr[y1 + 45, 10])
         emb_strip = arr[y1 - 16 : y2 + 4, 12:164]

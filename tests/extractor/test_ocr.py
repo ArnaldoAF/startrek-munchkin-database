@@ -89,3 +89,21 @@ def test_ocr_wide_character_and_space_cards():
     body_s, _ = ocr_image(reg_s["body"], psm=6)
     assert "ALPHA QUADRANT" in title_s.upper()
     assert "cardassian" in body_s.lower()
+
+
+@pytest.mark.skipif(not CARDS_ROOT.exists(), reason="Local card images required")
+def test_ocr_short_and_colored_ribbon_titles_and_levels():
+    from extractor.pipeline import process_single_card
+
+    for rel, exp_name, exp_level in [
+        ("DOOR/DOOR-OPP-d7.png", "D7", 8),
+        ("DOOR/DOOR-OPP-archer-mirror.png", "JONATHAN ARCHER", 5),
+        ("DOOR/DOOR-OPP-xindi-pri.png", "XINDI-PRIMATE", None),
+        ("DOOR/DOOR-ALERT-mirror.png", "MIRROR, MIRROR", None),
+        ("DOOR/DOOR-CLASS-dominion.png", "DOMINION", None),
+        ("TREASURE/DOOR-ALLY-tyler.png", "ASH TYLER", None),
+    ]:
+        rec = process_single_card(CARDS_ROOT / rel, cards_root=CARDS_ROOT, webp_dir=None)
+        assert exp_name in rec["name"].upper(), f"{rel} -> {rec['name']!r}"
+        if exp_level is not None:
+            assert rec["level"] == exp_level, f"{rel} -> level={rec['level']}"

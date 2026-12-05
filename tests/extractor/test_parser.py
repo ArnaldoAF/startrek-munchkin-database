@@ -98,3 +98,33 @@ def test_build_card_record_populates_schema_and_flags_warnings():
     assert "missing_level" in rec_bad["warnings"]
     assert "missing_treasures" in rec_bad["warnings"]
     assert "missing_bad_stuff" in rec_bad["warnings"]
+
+
+def test_latinum_zero_is_valid_and_inline_bad_stuff_after_levels_badge_extracts():
+    parsed = parse_body("End by fighting the Excalbians.\n2 LEVELS BAD STUFF\nYou are weak. And dead.", "opponent")
+    assert parsed["bad_stuff"] == "You are weak. And dead."
+
+    meta = {
+        "id": "treasure-none-porthos",
+        "folder": "TREASURE",
+        "prefix": "TREASURE-NONE",
+        "filename": "TREASURE-NONE-porthos.png",
+        "rel_path": "TREASURE/TREASURE-NONE-porthos.png",
+        "char_group": None,
+        "char_side": None,
+    }
+    rec = build_card_record(
+        meta=meta,
+        category="treasure",
+        corner_tl=None,
+        corner_tr=None,
+        emblem=None,
+        header_raw="+ 3 BONUS",
+        title_raw="PORTHOS",
+        body_raw="Usable if you're the only player in combat.",
+        treasures=None,
+        latinum=0,
+        confidences={"header": 90.0, "title": 96.0, "body": 88.0, "badge": 96.0},
+    )
+    assert rec["latinum"] == 0
+    assert rec["warnings"] == []
