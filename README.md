@@ -37,7 +37,7 @@ Both the top search bar (press `/` to focus) and the **Advanced Filters** panel 
 | Equipment Slot | `slot:` | `slot:2hands`, `slot:ship_mod` | `hand`, `2hands`, `armor`, `head`, `feet`, `ship_mod`, `none` |
 | Faction | `f:`, `faction:`, `allegiance:` | `faction:borg`, `f:fed,kling` | `federation`, `klingon`, `romulan`, `borg`, `cardassian`, `ferengi`, `dominion`, etc. |
 | Series / Era | `s:`, `era:`, `series:` | `era:kelvin`, `s:tng` | Series / timeline emblem (`tos`, `tng`, `ds9`, `voy`, `ent`, `kelvin`, `disc`, `pic`, `low`, etc.) |
-| Level | `l:`, `lvl:`, `level:` | `level>=15`, `lvl:1..5` | Numeric opponent level comparison (`=`, `>`, `>=`, `<`, `<=`) |
+| Level | `l:`, `lvl:`, `level:` | `level>=15`, `lvl>=5 lvl<=10` | Numeric opponent level comparison (`:`, `=`, `>`, `>=`, `<`, `<=`) |
 | Bonus / Modifier | `b:`, `bonus:`, `mod:` | `bonus>=3` | Item/ally bonus or modifier delta |
 | Treasures | `tr:`, `treasure:`, `treasures:` | `tr>=3` | Treasure count |
 | Latinum Value | `gp:`, `gold:`, `cost:`, `latinum:` | `gp<=500` | Gold/Latinum value (`0` for no value) |

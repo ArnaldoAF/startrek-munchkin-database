@@ -10,8 +10,21 @@ __pycache__/
 # Node / Vite
 node_modules/
 dist/
+coverage/
 .vite/
 *.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
 
 # Tooling scratch
 .superpowers/
